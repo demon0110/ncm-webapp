@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NCM Reporting Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1621; color: #e2e8f0; }
+
+    /* ── Header ─── */
+    .header { background: #131c2e; color: #fff; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e2d42; }
+    .header h1 { font-size: 22px; font-weight: 600; }
+    .header .subtitle { font-size: 13px; opacity: .8; margin-top: 2px; }
+    .header-actions { display: flex; gap: 12px; align-items: center; }
+    .header-actions .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .header-actions .status-dot.ok { background: #48bb78; }
+    .header-actions .status-dot.err { background: #fc8181; }
+
+    /* ── Buttons ─── */
+    .btn { padding: 8px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .15s; }
+    .btn-primary { background: #1e2d42; color: #e2e8f0; border: 1px solid #2d3d52; }
+    .btn-primary:hover { background: #2d3d52; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Tabs ─── */
+    .tabs { display: flex; background: #131c2e; border-bottom: 1px solid #1e2d42; padding: 0 32px; overflow-x: auto; }
+    .tab { padding: 14px 20px; cursor: pointer; font-size: 14px; font-weight: 500; color: #8b9bb4; border-bottom: 3px solid transparent; transition: all .15s; white-space: nowrap; }
+    .tab:hover { color: #63b3ed; }
+    .tab.active { color: #4fd1c5; border-bottom-color: #4fd1c5; }
+
+    /* ── Content ─── */
+    .content { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* ── Cards ─── */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: #192231; border-radius: 10px; padding: 20px; border: 1px solid #1e2d42; }
+    .card .label { font-size: 12px; color: #8b9bb4; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+    .card .value { font-size: 28px; font-weight: 700; color: #e2e8f0; }
+    .card .value.green { color: #48bb78; }
+    .card .value.red { color: #fc8181; }
+    .card .value.orange { color: #ed8936; }
+
+    /* ── Tables ─── */
+    .table-wrap { background: #192231; border-radius: 10px; border: 1px solid #1e2d42; overflow: hidden; margin-bottom: 24px; }
+    .table-header { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e2d42; }
+    .table-header h3 { font-size: 16px; color: #e2e8f0; }
+    .table-controls { display: flex; gap: 10px; align-items: center; }
+    .search-input { padding: 6px 12px; background: #0d1621; border: 1px solid #2d3d52; border-radius: 6px; font-size: 13px; width: 220px; color: #e2e8f0; }
+    .search-input::placeholder { color: #4a5568; }
+    .table-scroll { overflow-x: auto; max-height: 600px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { background: #131c2e; color: #8b9bb4; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; padding: 10px 14px; text-align: left; position: sticky; top: 0; border-bottom: 1px solid #2d3d52; cursor: pointer; white-space: nowrap; }
+    thead th:hover { background: #1e2d42; }
+    thead th .sort-icon { margin-left: 4px; opacity: .4; }
+    tbody td { padding: 10px 14px; border-bottom: 1px solid #1e2d42; white-space: nowrap; }
+    tbody tr:hover { background: #1e2d42; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .badge-green { background: #1a3a2a; color: #48bb78; }
+    .badge-red { background: #3a1a1a; color: #fc8181; }
+    .badge-yellow { background: #3a3218; color: #ecc94b; }
+    .badge-blue { background: #1a2a3a; color: #63b3ed; }
+
+    /* ── Loading ─── */
+    .loading { text-align: center; padding: 80px 20px; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #2d3d52; border-top-color: #4fd1c5; border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { color: #8b9bb4; font-size: 14px; }
+    .progress-bar { width: 300px; height: 6px; background: #1e2d42; border-radius: 3px; margin: 12px auto 0; overflow: hidden; }
+    .progress-fill { height: 100%; background: #4fd1c5; border-radius: 3px; transition: width .3s; }
+
+    /* ── Chart containers ─── */
+    .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .chart-card { background: #192231; border-radius: 10px; padding: 20px; border: 1px solid #1e2d42; }
+    .chart-card h3 { font-size: 14px; color: #e2e8f0; margin-bottom: 12px; }
+    .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; }
+    .bar-label { width: 160px; font-size: 12px; color: #8b9bb4; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 22px; background: #0d1621; border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width .5s; display: flex; align-items: center; padding-left: 8px; }
+    .bar-fill span { font-size: 11px; font-weight: 600; color: #fff; }
+    .bar-count { width: 40px; font-size: 12px; color: #8b9bb4; font-weight: 600; }
+
+    /* ── Scrollbar ─── */
+    .table-scroll { scrollbar-color: #2d3d52 #0d1621; scrollbar-width: thin; }
+    .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .table-scroll::-webkit-scrollbar-track { background: #0d1621; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #2d3d52; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-thumb:hover { background: #3d4d62; }
+
+    /* ── Signal highlighting ─── */
+    .cell-poor { color: #fc8181; font-weight: 600; }
+    .cell-warn { color: #ed8936; font-weight: 600; }
+    .signal-sort-controls select { padding: 6px 10px; background: #0d1621; border: 1px solid #2d3d52; border-radius: 6px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
+
+    /* ── Alert groups ─── */
+    .alert-group { border-bottom: 1px solid #1e2d42; }
+    .alert-group-header { display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; user-select: none; transition: background .15s; }
+    .alert-group-header:hover { background: #1e2d42; }
+    .alert-group-header .toggle-icon { color: #8b9bb4; font-size: 12px; width: 16px; }
+    .alert-group-header .router-name { font-weight: 600; color: #e2e8f0; font-size: 14px; flex: 1; }
+    .alert-count { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #3a3218; color: #ecc94b; }
+    .alert-group-body { display: none; padding: 0 20px 12px; }
+    .alert-group.expanded .alert-group-body { display: block; }
+    .alert-group-body table { font-size: 13px; }
+    .alert-group-body thead th { padding: 8px 12px; }
+    .alert-group-body tbody td { padding: 8px 12px; }
+
+    /* ── Responsive ─── */
+    @media (max-width: 768px) {
+      .header { padding: 16px; flex-direction: column; gap: 12px; }
+      .tabs { padding: 0 16px; }
+      .content { padding: 16px; }
+      .chart-row { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Cradlepoint NCM Dashboard</h1>
+    <div class="subtitle" id="report-info">Loading...</div>
+  </div>
+  <div class="header-actions">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text" style="font-size:13px;opacity:.8"></span>
+    <button class="btn btn-primary" id="refresh-btn" onclick="forceRefresh()">Refresh Data</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="summary">Summary</div>
+  <div class="tab" data-tab="devices">Device Inventory</div>
+  <div class="tab" data-tab="usage">Usage Summary</div>
+  <div class="tab" data-tab="signal">Signal &amp; Performance</div>
+  <div class="tab" data-tab="alerts">Alerts</div>
+  <div class="tab" data-tab="subscriptions">Subscriptions</div>
+  <div class="tab" data-tab="groups">Groups</div>
+</div>
+
+<div class="content">
+  <!-- Loading State -->
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loading-text">Connecting to NCM API...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Summary -->
+  <div class="section" id="sec-summary">
+    <div class="cards" id="summary-cards"></div>
+    <div class="chart-row">
+      <div class="chart-card"><h3>Devices by Model</h3><div class="bar-chart" id="chart-models"></div></div>
+      <div class="chart-card"><h3>Carrier Distribution</h3><div class="bar-chart" id="chart-carriers"></div></div>
+    </div>
+    <div class="chart-card"><h3>Top 25 Sites by Data Usage (MB)</h3><div class="bar-chart" id="chart-usage"></div></div>
+    <div class="table-wrap" style="margin-top:24px">
+      <div class="table-header"><h3>Top 25 Worst Signal &amp; Performance</h3></div>
+      <div class="table-scroll"><table id="worst-signal-table"></table></div>
+    </div>
+  </div>
+
+  <!-- Device Inventory -->
+  <div class="section" id="sec-devices">
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Device Inventory</h3>
+        <div class="table-controls">
+          <input class="search-input" placeholder="Search devices..." oninput="filterTable('devices-table', this.value)">
+        </div>
+      </div>
+      <div class="table-scroll"><table id="devices-table"></table></div>
+    </div>
+  </div>
+
+  <!-- Usage Summary -->
+  <div class="section" id="sec-usage">
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Usage Summary (Last 30 Days)</h3>
+        <div class="table-controls">
+          <label style="font-size:13px;color:#8b9bb4"><input type="checkbox" id="usage-over-only" onchange="filterUsage()"> Show only over threshold</label>
+          <input class="search-input" placeholder="Search..." oninput="filterTable('usage-table', this.value)">
+        </div>
+      </div>
+      <div class="table-scroll"><table id="usage-table"></table></div>
+    </div>
+  </div>
+
+  <!-- Signal -->
+  <div class="section" id="sec-signal">
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Signal &amp; Performance</h3>
+        <div class="table-controls">
+          <div class="signal-sort-controls">
+            <select id="signal-sort" onchange="renderSignalTable()">
+              <option value="worst">Worst Signal First</option>
+              <option value="rsrp">By RSRP</option>
+              <option value="sinr">By SINR</option>
+              <option value="strength">By Signal Strength</option>
+              <option value="name">By Router Name</option>
+            </select>
+          </div>
+          <input class="search-input" id="signal-search" placeholder="Search..." oninput="filterTable('signal-table', this.value)">
+        </div>
+      </div>
+      <div class="table-scroll"><table id="signal-table"></table></div>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="section" id="sec-alerts">
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Alerts (Last 30 Days)</h3>
+        <div class="table-controls">
+          <input class="search-input" placeholder="Search alerts..." oninput="filterAlertGroups(this.value)">
+        </div>
+      </div>
+      <div class="table-scroll" id="alerts-container"></div>
+    </div>
+  </div>
+
+  <!-- Subscriptions -->
+  <div class="section" id="sec-subscriptions">
+    <div class="table-wrap">
+      <div class="table-header"><h3>Subscriptions</h3></div>
+      <div class="table-scroll"><table id="subs-table"></table></div>
+    </div>
+  </div>
+
+  <!-- Groups -->
+  <div class="section" id="sec-groups">
+    <div class="table-wrap">
+      <div class="table-header"><h3>Groups</h3></div>
+      <div class="table-scroll"><table id="groups-table"></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Global State ────────────────────────────────────────────────────
+let reportData = null;
+let sortState = {};
+let alertGroupState = {};
+
+// ── Tab Navigation ──────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('sec-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Load Report (with 202 polling for background cache) ──────────────
+async function loadReport() {
+  const loading = document.getElementById('loading');
+  const btn = document.getElementById('refresh-btn');
+  loading.style.display = 'block';
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  btn.disabled = true;
+
+  const pFill = document.getElementById('progress-fill');
+  const pText = document.getElementById('loading-text');
+  pFill.style.background = '#4fd1c5';
+  pFill.style.width = '10%';
+  pText.textContent = 'Loading data from NCM...';
+
+  let pollCount = 0;
+  try {
+    while (true) {
+      const resp = await fetch('/api/report');
+
+      if (resp.status === 200) {
+        reportData = await resp.json();
+        pFill.style.width = '100%';
+        pText.textContent = 'Complete!';
+        setTimeout(() => {
+          loading.style.display = 'none';
+          renderDashboard();
+          document.getElementById('sec-summary').classList.add('active');
+        }, 400);
+        break;
+      }
+
+      if (resp.status === 202) {
+        pollCount++;
+        const pct = Math.min(10 + pollCount * 5, 90);
+        pFill.style.width = pct + '%';
+        pText.textContent = 'Server is fetching data from NCM... please wait';
+        await new Promise(r => setTimeout(r, 3000));
+        continue;
+      }
+
+      throw new Error(`HTTP ${resp.status}`);
+    }
+  } catch (err) {
+    pText.textContent = 'Error: ' + err.message;
+    pFill.style.width = '100%';
+    pFill.style.background = '#e53e3e';
+  }
+
+  btn.disabled = false;
+}
+
+async function forceRefresh() {
+  await fetch('/api/refresh', { method: 'POST' });
+  loadReport();
+}
+
+// ── Check API Status ────────────────────────────────────────────────
+async function checkStatus() {
+  try {
+    const resp = await fetch('/api/status');
+    const data = await resp.json();
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    if (data.v2_configured && data.v3_configured) {
+      dot.className = 'status-dot ok';
+      txt.textContent = 'API Connected';
+    } else {
+      dot.className = 'status-dot err';
+      txt.textContent = 'Check .env';
+    }
+  } catch {
+    document.getElementById('status-dot').className = 'status-dot err';
+    document.getElementById('status-text').textContent = 'Server Error';
+  }
+}
+
+// ── Render Dashboard ────────────────────────────────────────────────
+function renderDashboard() {
+  const s = reportData.summary;
+  const gen = new Date(reportData.generated).toLocaleString();
+  document.getElementById('report-info').textContent =
+    `Generated: ${gen}  |  Period: Last ${reportData.lookback_days} Days  |  Threshold: ${reportData.threshold_mb} MB`;
+
+  // Summary cards
+  const cardsHtml = [
+    { label: 'Total Routers', value: s.total_routers },
+    { label: 'Online', value: s.online, cls: 'green' },
+    { label: 'Offline', value: s.offline, cls: s.offline > 0 ? 'red' : '' },
+    { label: 'Net Devices', value: s.total_net_devices },
+    { label: 'Data Transferred', value: s.total_data_gb + ' GB' },
+    { label: 'Over Threshold', value: s.over_threshold, cls: s.over_threshold > 0 ? 'orange' : '' },
+    { label: 'Alerts (30d)', value: s.total_alerts, cls: s.total_alerts > 100 ? 'orange' : '' },
+    { label: 'Subscriptions', value: `${s.active_subscriptions} active / ${s.expired_subscriptions} expired` },
+  ].map(c => `<div class="card"><div class="label">${c.label}</div><div class="value ${c.cls || ''}">${c.value}</div></div>`).join('');
+  document.getElementById('summary-cards').innerHTML = cardsHtml;
+
+  // Model chart
+  renderBarChart('chart-models', s.models.slice(0, 10), '#4299e1');
+  renderBarChart('chart-carriers', s.carrier_distribution.slice(0, 10), '#48bb78');
+
+  // Top 25 usage chart
+  const topUsage = [...reportData.devices]
+    .sort((a, b) => (b.usage_total_mb || 0) - (a.usage_total_mb || 0))
+    .slice(0, 25)
+    .map(d => ({ name: d.name, count: Math.round(d.usage_total_mb || 0) }));
+  renderBarChart('chart-usage', topUsage, '#ed8936');
+  renderWorstSignalSummary();
+
+  // Tables
+  renderTable('devices-table', [
+    'Name', 'Model', 'Serial', 'Carrier', 'State', 'IP Address', 'Group', 'Config'
+  ], reportData.devices.map(d => [
+    d.name, d.model, d.serial_number, d.carrier,
+    stateBadge(d.state), d.ip_address, d.group, d.config_status
+  ]));
+
+  renderTable('usage-table', [
+    'Router Name', 'Carrier', 'Group', 'State', 'Bytes In', 'Bytes Out', 'Total (MB)', 'Over Threshold'
+  ], reportData.devices.map(d => [
+    d.name, d.carrier, d.group, stateBadge(d.state),
+    fmt(d.usage_bytes_in), fmt(d.usage_bytes_out),
+    d.usage_total_mb.toFixed(2),
+    d.over_threshold ? '<span class="badge badge-red">YES</span>' : '<span class="badge badge-green">No</span>'
+  ]), 'usage');
+
+  renderSignalTable();
+  renderAlertGroups();
+
+  renderTable('subs-table', [
+    'ID', 'Name', 'Type', 'Qty', 'Start', 'End', 'Status'
+  ], reportData.subscriptions.map(s => [
+    s.id, s.name, s.type, s.quantity, s.start_date, s.end_date,
+    s.status === 'Active' ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-red">Expired</span>'
+  ]));
+
+  renderTable('groups-table', [
+    'Group ID', 'Group Name', 'Router Count'
+  ], reportData.groups.map(g => [g.id, g.name, g.router_count]));
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────
+function stateBadge(state) {
+  const s = String(state).toLowerCase();
+  if (s.includes('online')) return '<span class="badge badge-green">Online</span>';
+  return '<span class="badge badge-red">Offline</span>';
+}
+
+function fmt(n) {
+  if (n == null) return '';
+  return Number(n).toLocaleString();
+}
+
+function renderBarChart(containerId, items, color) {
+  const el = document.getElementById(containerId);
+  if (!items.length) { el.innerHTML = '<div style="color:#8b9bb4;font-size:13px">No data</div>'; return; }
+  const max = Math.max(...items.map(i => i.count));
+  el.innerHTML = items.map(i => {
+    const pct = max > 0 ? (i.count / max * 100) : 0;
+    return `<div class="bar-row">
+      <div class="bar-label" title="${i.name}">${i.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"><span>${i.count}</span></div></div>
+      <div class="bar-count">${i.count}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTable(tableId, headers, rows, tag) {
+  const table = document.getElementById(tableId);
+  const thead = headers.map((h, i) =>
+    `<th onclick="sortTable('${tableId}', ${i})">${h} <span class="sort-icon">↕</span></th>`
+  ).join('');
+
+  const tbody = rows.map((row, ri) => {
+    const tds = row.map(v => `<td>${v ?? ''}</td>`).join('');
+    return `<tr data-idx="${ri}" ${tag ? `data-tag="${tag}"` : ''}>${tds}</tr>`;
+  }).join('');
+
+  table.innerHTML = `<thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody>`;
+}
+
+function filterTable(tableId, query) {
+  const q = query.toLowerCase();
+  const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+  rows.forEach(tr => {
+    const text = tr.textContent.toLowerCase();
+    tr.style.display = text.includes(q) ? '' : 'none';
+  });
+}
+
+function filterUsage() {
+  const onlyOver = document.getElementById('usage-over-only').checked;
+  const rows = document.querySelectorAll('#usage-table tbody tr');
+  rows.forEach((tr, i) => {
+    if (!onlyOver) { tr.style.display = ''; return; }
+    const d = reportData.devices[i];
+    tr.style.display = d && d.over_threshold ? '' : 'none';
+  });
+}
+
+function sortTable(tableId, colIdx) {
+  const key = `${tableId}-${colIdx}`;
+  const dir = sortState[key] === 'asc' ? 'desc' : 'asc';
+  sortState[key] = dir;
+
+  const tbody = document.querySelector(`#${tableId} tbody`);
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+
+  rows.sort((a, b) => {
+    let va = a.children[colIdx]?.textContent.trim() || '';
+    let vb = b.children[colIdx]?.textContent.trim() || '';
+    const na = parseFloat(va.replace(/,/g, ''));
+    const nb = parseFloat(vb.replace(/,/g, ''));
+    if (!isNaN(na) && !isNaN(nb)) {
+      return dir === 'asc' ? na - nb : nb - na;
+    }
+    return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+
+  rows.forEach(r => tbody.appendChild(r));
+}
+
+// ── Signal Highlighting ──────────────────────────────────────────────
+function signalClass(value, poorBelow, warnLow, warnHigh) {
+  if (value == null || value === '') return '';
+  const v = parseFloat(value);
+  if (isNaN(v)) return '';
+  if (v < poorBelow) return 'cell-poor';
+  if (warnLow !== null && warnHigh !== null && v >= warnLow && v <= warnHigh) return 'cell-warn';
+  return '';
+}
+
+function signalScore(s) {
+  const val = (v) => (v == null || v === '') ? -9999 : parseFloat(v);
+  return val(s.rsrp) * 2 + val(s.sinr) * 1.5 + val(s.signal_strength) + val(s.rsrq);
+}
+
+function sortSignalData(data, mode) {
+  const copy = [...data];
+  switch (mode) {
+    case 'worst': return copy.sort((a, b) => signalScore(a) - signalScore(b));
+    case 'rsrp': return copy.sort((a, b) => (a.rsrp ?? -9999) - (b.rsrp ?? -9999));
+    case 'sinr': return copy.sort((a, b) => (a.sinr ?? -9999) - (b.sinr ?? -9999));
+    case 'strength': return copy.sort((a, b) => (a.signal_strength ?? -9999) - (b.signal_strength ?? -9999));
+    case 'name': return copy.sort((a, b) => (a.router_name || '').localeCompare(b.router_name || ''));
+    default: return copy;
+  }
+}
+
+function renderSignalTable() {
+  const mode = document.getElementById('signal-sort')?.value || 'worst';
+  const sorted = sortSignalData(reportData.signal, mode);
+  const table = document.getElementById('signal-table');
+  const headers = ['Router', 'Type', 'Mode', 'State', 'IP', 'Signal (dBm)', 'SINR', 'RSRP', 'RSRQ', 'Bytes In', 'Bytes Out'];
+  const thead = headers.map(h => `<th>${h}</th>`).join('');
+
+  const tbody = sorted.map(s => {
+    const sigCls = signalClass(s.signal_strength, -85, null, null);
+    const sinrCls = signalClass(s.sinr, 5, 5, 10);
+    const rsrpCls = signalClass(s.rsrp, -100, -100, -90);
+    const rsrqCls = signalClass(s.rsrq, -15, -15, -10);
+    return `<tr>
+      <td>${s.router_name ?? ''}</td>
+      <td>${s.type ?? ''}</td>
+      <td>${s.mode ?? ''}</td>
+      <td>${s.connection_state ?? ''}</td>
+      <td>${s.ip_address ?? ''}</td>
+      <td class="${sigCls}">${s.signal_strength ?? ''}</td>
+      <td class="${sinrCls}">${s.sinr ?? ''}</td>
+      <td class="${rsrpCls}">${s.rsrp ?? ''}</td>
+      <td class="${rsrqCls}">${s.rsrq ?? ''}</td>
+      <td>${s.bytes_in != null ? fmt(s.bytes_in) : ''}</td>
+      <td>${s.bytes_out != null ? fmt(s.bytes_out) : ''}</td>
+    </tr>`;
+  }).join('');
+
+  table.innerHTML = `<thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody>`;
+
+  // Re-apply search filter if active
+  const search = document.getElementById('signal-search');
+  if (search && search.value) filterTable('signal-table', search.value);
+}
+
+// ── Alert Grouping ───────────────────────────────────────────────────
+function renderAlertGroups() {
+  const container = document.getElementById('alerts-container');
+  const alerts = reportData.alerts;
+
+  // Group by router_name
+  const groups = {};
+  alerts.forEach(a => {
+    const key = a.router_name || 'Unknown';
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(a);
+  });
+
+  // Sort groups by count descending
+  const sorted = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+
+  // Sort alerts within each group by created_at descending
+  sorted.forEach(([, arr]) => arr.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')));
+
+  container.innerHTML = sorted.map(([router, arr]) => {
+    const expanded = alertGroupState[router] ? 'expanded' : '';
+    const icon = alertGroupState[router] ? '▼' : '▶';
+    const rows = arr.map(a => `<tr>
+      <td>${a.type ?? ''}</td>
+      <td>${a.friendly_info ?? ''}</td>
+      <td>${a.created_at ?? ''}</td>
+      <td>${a.detected_at ?? ''}</td>
+    </tr>`).join('');
+
+    return `<div class="alert-group ${expanded}" data-router="${router}">
+      <div class="alert-group-header" onclick="toggleAlertGroup('${router.replace(/'/g, "\\'")}')">
+        <span class="toggle-icon">${icon}</span>
+        <span class="router-name">${router}</span>
+        <span class="alert-count">${arr.length}</span>
+      </div>
+      <div class="alert-group-body">
+        <table><thead><tr><th>Type</th><th>Info</th><th>Created At</th><th>Detected At</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleAlertGroup(routerName) {
+  alertGroupState[routerName] = !alertGroupState[routerName];
+  const group = document.querySelector(`.alert-group[data-router="${CSS.escape(routerName)}"]`);
+  if (!group) return;
+  group.classList.toggle('expanded');
+  const icon = group.querySelector('.toggle-icon');
+  icon.textContent = group.classList.contains('expanded') ? '▼' : '▶';
+}
+
+function filterAlertGroups(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('.alert-group').forEach(group => {
+    const router = group.dataset.router.toLowerCase();
+    const rows = group.querySelectorAll('.alert-group-body tbody tr');
+    let anyMatch = router.includes(q);
+
+    rows.forEach(tr => {
+      const text = tr.textContent.toLowerCase();
+      const match = text.includes(q);
+      tr.style.display = match || router.includes(q) ? '' : 'none';
+      if (match) anyMatch = true;
+    });
+
+    group.style.display = anyMatch ? '' : 'none';
+    // Auto-expand groups with matching alerts (if searching)
+    if (q && anyMatch && !group.classList.contains('expanded')) {
+      group.classList.add('expanded');
+      group.querySelector('.toggle-icon').textContent = '▼';
+    }
+  });
+}
+
+// ── Worst Signal Summary ─────────────────────────────────────────────
+function renderWorstSignalSummary() {
+  // Build lookup: router name → last state change timestamp
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const deviceDateMap = {};
+  reportData.devices.forEach(d => { deviceDateMap[d.name] = d.state_updated_at; });
+
+  // Filter: must have a real name, connected within 30 days, and at least one signal metric
+  const withData = reportData.signal.filter(s => {
+    if (!s.router_name || s.router_name.startsWith('http')) return false;
+    const lastDate = deviceDateMap[s.router_name];
+    if (!lastDate || new Date(lastDate) < cutoff) return false;
+    return s.signal_strength != null || s.sinr != null || s.rsrp != null || s.rsrq != null;
+  });
+
+  // Filter to only those over threshold (at least one metric in poor or warning range)
+  const overThreshold = withData.filter(s => {
+    const sig = s.signal_strength != null && s.signal_strength < -85;
+    const sinr = s.sinr != null && s.sinr < 10;
+    const rsrp = s.rsrp != null && s.rsrp < -90;
+    const rsrq = s.rsrq != null && s.rsrq < -10;
+    return sig || sinr || rsrp || rsrq;
+  });
+
+  // Sort worst first and take top 25
+  const worst25 = overThreshold.sort((a, b) => signalScore(a) - signalScore(b)).slice(0, 25);
+
+  const table = document.getElementById('worst-signal-table');
+  const headers = ['Router', 'State', 'Signal (dBm)', 'SINR', 'RSRP', 'RSRQ'];
+  const thead = headers.map(h => `<th>${h}</th>`).join('');
+
+  const tbody = worst25.map(s => {
+    const sigCls = signalClass(s.signal_strength, -85, null, null);
+    const sinrCls = signalClass(s.sinr, 5, 5, 10);
+    const rsrpCls = signalClass(s.rsrp, -100, -100, -90);
+    const rsrqCls = signalClass(s.rsrq, -15, -15, -10);
+    return `<tr>
+      <td>${s.router_name ?? ''}</td>
+      <td>${s.connection_state ?? ''}</td>
+      <td class="${sigCls}">${s.signal_strength ?? ''}</td>
+      <td class="${sinrCls}">${s.sinr ?? ''}</td>
+      <td class="${rsrpCls}">${s.rsrp ?? ''}</td>
+      <td class="${rsrqCls}">${s.rsrq ?? ''}</td>
+    </tr>`;
+  }).join('');
+
+  table.innerHTML = `<thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody>`;
+}
+
+// ── Auto-refresh frontend every 10 minutes ───────────────────────────
+async function silentRefresh() {
+  try {
+    const resp = await fetch('/api/report');
+    if (resp.status === 200) {
+      reportData = await resp.json();
+      renderDashboard();
+      console.log('[Auto-refresh] Dashboard updated');
+    }
+  } catch (e) { /* silent */ }
+}
+setInterval(silentRefresh, 10 * 60 * 1000);
+
+// ── Init ─────────────────────────────────────────────────────────────
+checkStatus();
+loadReport();
+</script>
+</body>
+</html>
