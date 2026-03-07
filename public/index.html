@@ -370,10 +370,10 @@ function renderDashboard() {
 
   // Tables
   renderTable('devices-table', [
-    'Name', 'Model', 'Serial', 'Carrier', 'State', 'IP Address', 'Group', 'Config'
+    'Name', 'Model', 'Serial', 'Carrier', 'State', 'Last Contacted', 'IP Address', 'Group', 'Config'
   ], reportData.devices.map(d => [
     d.name, d.model, d.serial_number, d.carrier,
-    stateBadge(d.state), d.ip_address, d.group, d.config_status
+    stateBadge(d.state), timeAgo(d.state_updated_at), d.ip_address, d.group, d.config_status
   ]));
 
   renderTable('usage-table', [
@@ -410,6 +410,23 @@ function stateBadge(state) {
 function fmt(n) {
   if (n == null) return '';
   return Number(n).toLocaleString();
+}
+
+function timeAgo(dateStr) {
+  if (!dateStr || dateStr === 'N/A') return 'N/A';
+  const now = new Date();
+  const then = new Date(dateStr);
+  if (isNaN(then)) return 'N/A';
+  const secs = Math.floor((now - then) / 1000);
+  if (secs < 60) return 'just now';
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return days + 'd ago';
+  const months = Math.floor(days / 30);
+  return months + 'mo ago';
 }
 
 function renderBarChart(containerId, items, color) {
